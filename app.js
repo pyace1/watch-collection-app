@@ -58,6 +58,8 @@
 
   // Thin line icons (static, trusted markup).
   var ICONS = {"own":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"5.5\"/><path d=\"M9.5 6.5l.6-3.5h3.8l.6 3.5M9.5 17.5l.6 3.5h3.8l.6-3.5M12 9.5V12l1.8 1.2\"/></svg>","wish":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 4h12l3.5 5L12 20.5 2.5 9z\"/><path d=\"M2.5 9h19M9 4l3 5 3-5M12 9v11.5\"/></svg>","stats":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 20V11M12 20V4M19 20v-6\"/></svg>","settings":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h10M18 7h2M4 17h2M10 17h10\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><circle cx=\"8\" cy=\"17\" r=\"2\"/></svg>"};
+  ICONS.rows = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+  ICONS.grid = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>';
   function ico(name, cls) {
     var s = document.createElement('span');
     s.className = cls || 'ic';
@@ -145,6 +147,7 @@
     var s = {};
     try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; } catch (e) { s = {}; }
     s.lang = s.lang || 'auto';
+    s.view = s.view === 'list' ? 'list' : 'cards';
     s.theme = s.theme || 'auto';
     s.cur = s.cur || 'EUR';
     s.rates = Object.assign({}, DEFAULT_RATES, s.rates || {});
@@ -287,6 +290,36 @@
     });
   }
 
+  // Full-size picture: a second modal dialog, so it also works on top of the detail dialog.
+  function openLightbox(src) {
+    var d = h('dialog', { class: 'lb' });
+    d.appendChild(h('img', { src: src, alt: '' }));
+    d.appendChild(h('button', { type: 'button', class: 'lbx', 'aria-label': t('close'), text: '✕' }));
+    d.addEventListener('click', function () { d.close(); });
+    d.addEventListener('close', function () { d.remove(); });
+    document.body.appendChild(d);
+    d.showModal();
+  }
+
+  // Picture from the internet. Copied onto this device when the site allows it; otherwise kept as a link.
+  function loadRemote(url) {
+    return fetch(url, { mode: 'cors', referrerPolicy: 'no-referrer' })
+      .then(function (r) { if (!r.ok) throw new Error('http'); return r.blob(); })
+      .then(function (b) {
+        if (b.type && b.type.indexOf('image/') !== 0) throw new Error('type');
+        return resizeImage(b, 1100).then(function (d) { if (d.indexOf('data:image/') !== 0) throw new Error('empty'); return d; });
+      })
+      .catch(function () {
+        return new Promise(function (res, rej) {
+          var im = new Image();
+          im.referrerPolicy = 'no-referrer';
+          im.onload = function () { res(url); };
+          im.onerror = function () { rej(new Error('img')); };
+          im.src = url;
+        });
+      });
+  }
+
   // ---------- list view ----------
   function renderList(main) {
     var tab = state.tab;
@@ -296,7 +329,18 @@
     var add = h('button', { type: 'button', class: 'btn pri', text: '+ ' + t('add'), onclick: function () { openForm(newWatch(tab), true); } });
     cmpBtn = h('button', { type: 'button', class: 'btn', onclick: openCompare });
     var grid = h('div', { class: 'grid' });
-    main.appendChild(h('div', { class: 'bar' }, [q, sort, add, cmpBtn]));
+    var viewBtn = h('button', { type: 'button', class: 'btn viewbtn' });
+    function drawView() {
+      var list = S.view === 'list';
+      viewBtn.textContent = '';
+      viewBtn.appendChild(ico(list ? 'grid' : 'rows'));
+      var tt = t(list ? 'view_cards' : 'view_list');
+      viewBtn.title = tt;
+      viewBtn.setAttribute('aria-label', tt);
+      grid.className = 'grid' + (list ? ' list' : '');
+    }
+    viewBtn.addEventListener('click', function () { S.view = S.view === 'list' ? 'cards' : 'list'; saveSettings(); drawView(); drawGrid(); });
+    main.appendChild(h('div', { class: 'bar' }, [q, sort, add, viewBtn, cmpBtn]));
     main.appendChild(grid);
 
     function drawGrid() {
@@ -309,6 +353,7 @@
     }
     q.addEventListener('input', function () { state.q = q.value; drawGrid(); });
     sort.addEventListener('change', function () { state.sort = sort.value; drawGrid(); });
+    drawView();
     drawGrid();
   }
 
@@ -354,7 +399,7 @@
     var lab = h('label', { class: 'sel' }, sel);
     lab.addEventListener('click', function (e) { e.stopPropagation(); });
     return h('article', { class: 'card', onclick: function () { openDetail(w.id); } }, [
-      h('div', { class: 'ph' }, p ? h('img', { src: p, alt: '', loading: 'lazy' }) : ico('own', 'ph-ic')),
+      h('div', { class: 'ph', onclick: function (e) { if (S.view === 'list' && p) { e.stopPropagation(); openLightbox(p); } } }, p ? h('img', { src: p, alt: '', loading: 'lazy' }) : ico('own', 'ph-ic')),
       lab,
       h('div', { class: 'ct' }, [
         h('strong', { text: titleOf(w) }),
@@ -374,7 +419,7 @@
     var thumbs = h('div', { class: 'thumbs' });
     function drawPhotos() {
       big.textContent = '';
-      big.appendChild(photos.length ? h('img', { src: photos[idx], alt: '' }) : ico('own', 'noph'));
+      big.appendChild(photos.length ? h('img', { src: photos[idx], alt: '', class: 'zoomable', onclick: function () { openLightbox(photos[idx]); } }) : ico('own', 'noph'));
       thumbs.textContent = '';
       if (photos.length > 1) {
         photos.forEach(function (src, i) {
@@ -552,6 +597,22 @@
 
     var pbox = h('div', { class: 'pedit' });
     var file = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+    var showLink = false;
+    var urlIn = h('input', { type: 'url', placeholder: t('link_ph'), class: 'grow' });
+    var go = h('button', { type: 'button', class: 'btn', text: t('link_go') });
+    function addLink() {
+      var u = safeUrl(urlIn.value);
+      if (!u) { toast(t('link_bad')); return; }
+      go.disabled = true;
+      loadRemote(u).then(function (d) {
+        photos.push(d);
+        urlIn.value = '';
+        showLink = false;
+        toast(d.indexOf('data:') === 0 ? t('link_saved') : t('link_kept'));
+      }).catch(function () { toast(t('link_fail')); }).then(function () { go.disabled = false; drawP(); });
+    }
+    go.addEventListener('click', addLink);
+    urlIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addLink(); } });
     function drawP() {
       pbox.textContent = '';
       photos.forEach(function (src, i) {
@@ -566,6 +627,8 @@
       });
       if (photos.length < MAX_PHOTOS) {
         pbox.appendChild(h('button', { type: 'button', class: 'addph', text: '+ ' + t('add_photos'), onclick: function () { file.click(); } }));
+        pbox.appendChild(h('button', { type: 'button', class: 'addph', text: '+ ' + t('add_link'), onclick: function () { showLink = !showLink; drawP(); if (showLink) urlIn.focus(); } }));
+        if (showLink) pbox.appendChild(h('div', { class: 'linkrow' }, [urlIn, go]));
       }
     }
     file.addEventListener('change', function () {
