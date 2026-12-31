@@ -714,9 +714,9 @@
       return s;
     }
     wrap.appendChild(h('h3', { text: t('s_general') }));
-    wrap.appendChild(row(t('s_language'), sel(['auto', 'en', 'sr'], S.lang, function (v) {
+    wrap.appendChild(row(t('s_language'), sel(['auto', 'en', 'sr', 'sr-Cyrl'], S.lang, function (v) {
       S.lang = v; saveSettings(); setLang(v); buildShell(); render();
-    }, function (o) { return o === 'auto' ? t('lang_auto') : o === 'en' ? 'English' : 'Srpski'; })));
+    }, function (o) { return o === 'auto' ? t('lang_auto') : o === 'en' ? 'English' : o === 'sr' ? 'Srpski' : 'Српски'; })));
     wrap.appendChild(row(t('s_theme'), sel(['auto', 'dark', 'light'], S.theme, function (v) {
       S.theme = v; saveSettings(); applyTheme(); render();
     }, function (o) { return t('theme_' + o); })));
