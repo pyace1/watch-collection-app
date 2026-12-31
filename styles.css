@@ -246,3 +246,28 @@ dialog::backdrop { background: rgba(4,4,6,.78); -webkit-backdrop-filter: blur(4p
   dialog { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; margin: 0; }
   h2 { font-size: 1.4rem; }
 }
+
+/* list view: small thumbnail, click it for the full picture */
+.viewbtn { padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; }
+.viewbtn .ic { display: block; width: 20px; height: 20px; }
+.viewbtn .ic svg { width: 100%; height: 100%; display: block; }
+.grid.list { grid-template-columns: 1fr; gap: 10px; }
+.grid.list .card { flex-direction: row; align-items: center; gap: 14px; }
+.grid.list .card:hover { transform: none; }
+.grid.list .card .ph { width: 76px; height: 76px; aspect-ratio: auto; flex: none; border-bottom: 0; border-right: 1px solid var(--bd); cursor: zoom-in; }
+.grid.list .card:hover .ph img { transform: none; }
+.grid.list .card .ph .ph-ic { width: 46%; }
+.grid.list .card .ct { flex: 1; min-width: 0; padding: 8px 44px 8px 0; }
+.grid.list .card .ct strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid.list .card .foot { margin-top: 4px; padding-top: 0; border-top: 0; }
+.grid.list .card .sel { top: 50%; left: auto; right: 10px; transform: translateY(-50%); }
+
+/* full-size picture */
+dialog.lb { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; background: #000; box-shadow: none; }
+dialog.lb[open] { display: flex; align-items: center; justify-content: center; }
+dialog.lb::backdrop { background: #000; -webkit-backdrop-filter: none; backdrop-filter: none; }
+dialog.lb img { max-width: 100vw; max-height: 100vh; max-height: 100dvh; object-fit: contain; cursor: zoom-out; display: block; }
+.lbx { position: fixed; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--bd2); background: rgba(0,0,0,.6); color: #fff; font-size: 1rem; cursor: pointer; }
+.big img.zoomable { cursor: zoom-in; }
+.linkrow { flex: 1 1 100%; display: flex; gap: 8px; }
+.linkrow input { flex: 1; min-width: 0; }
