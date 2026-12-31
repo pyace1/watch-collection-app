@@ -243,11 +243,25 @@
     return words.every(function (x) { return s.indexOf(x) >= 0; });
   }
 
+  // Same price the card shows: own = value, then paid; wishlist = best found price, then target. null = no price.
+  function priceOf(w) {
+    var n = function (x) { return x !== null && x !== undefined && !isNaN(x) ? x : null; };
+    if (w.list === 'own') return n(w.value) !== null ? w.value : n(w.paid);
+    var pi = priceInfo(w);
+    return pi.count ? pi.low : n(w.target);
+  }
+
   function sorter(k) {
     return function (a, b) {
       if (k === 'brand') return titleOf(a).localeCompare(titleOf(b));
       if (k === 'year') return (parseInt(a.year, 10) || 9999) - (parseInt(b.year, 10) || 9999);
-      if (k === 'value') return (b.value || b.paid || b.target || 0) - (a.value || a.paid || a.target || 0);
+      if (k === 'price_desc' || k === 'price_asc') {
+        var pa = priceOf(a), pb = priceOf(b);
+        if (pa === null && pb === null) return 0;
+        if (pa === null) return 1;
+        if (pb === null) return -1;
+        return k === 'price_desc' ? pb - pa : pa - pb;
+      }
       if (k === 'size') return (b.diameter || 0) - (a.diameter || 0);
       return (b.created || 0) - (a.created || 0);
     };
@@ -277,7 +291,7 @@
   function renderList(main) {
     var tab = state.tab;
     var q = h('input', { type: 'search', placeholder: t('search_ph'), value: state.q, class: 'grow' });
-    var sort = h('select', {}, ['new', 'brand', 'year', 'value', 'size'].map(function (s) { return h('option', { value: s, text: t('sort_' + s) }); }));
+    var sort = h('select', {}, ['new', 'brand', 'year', 'price_desc', 'price_asc', 'size'].map(function (s) { return h('option', { value: s, text: t('sort_' + s) }); }));
     sort.value = state.sort;
     var add = h('button', { type: 'button', class: 'btn pri', text: '+ ' + t('add'), onclick: function () { openForm(newWatch(tab), true); } });
     cmpBtn = h('button', { type: 'button', class: 'btn', onclick: openCompare });
