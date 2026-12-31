@@ -1,5 +1,5 @@
-var CACHE = 'wc-v1';
-var ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'i18n.js', 'manifest.webmanifest'];
+var CACHE = 'wc-v2';
+var ASSETS = ['./', 'index.html', 'fonts.css', 'styles.css', 'app.js', 'i18n.js', 'manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
