@@ -54,7 +54,16 @@
     { k: 'target', t: 'number', money: 1, l: 'wish' }
   ];
 
-  var TABS = [['own', '\u231A', 'tab_own'], ['wish', '\u2B50', 'tab_wish'], ['stats', '\uD83D\uDCCA', 'tab_stats'], ['settings', '\u2699\uFE0F', 'tab_settings']];
+  var TABS = [['own', 'own', 'tab_own'], ['wish', 'wish', 'tab_wish'], ['stats', 'stats', 'tab_stats'], ['settings', 'settings', 'tab_settings']];
+
+  // Thin line icons (static, trusted markup).
+  var ICONS = {"own":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"5.5\"/><path d=\"M9.5 6.5l.6-3.5h3.8l.6 3.5M9.5 17.5l.6 3.5h3.8l.6-3.5M12 9.5V12l1.8 1.2\"/></svg>","wish":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 4h12l3.5 5L12 20.5 2.5 9z\"/><path d=\"M2.5 9h19M9 4l3 5 3-5M12 9v11.5\"/></svg>","stats":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 20V11M12 20V4M19 20v-6\"/></svg>","settings":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h10M18 7h2M4 17h2M10 17h10\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><circle cx=\"8\" cy=\"17\" r=\"2\"/></svg>"};
+  function ico(name, cls) {
+    var s = document.createElement('span');
+    s.className = cls || 'ic';
+    s.innerHTML = ICONS[name] || '';
+    return s;
+  }
 
   var S;
   var db = null;
@@ -331,7 +340,7 @@
     var lab = h('label', { class: 'sel' }, sel);
     lab.addEventListener('click', function (e) { e.stopPropagation(); });
     return h('article', { class: 'card', onclick: function () { openDetail(w.id); } }, [
-      h('div', { class: 'ph' }, p ? h('img', { src: p, alt: '', loading: 'lazy' }) : h('span', { text: '\u231A' })),
+      h('div', { class: 'ph' }, p ? h('img', { src: p, alt: '', loading: 'lazy' }) : ico('own', 'ph-ic')),
       lab,
       h('div', { class: 'ct' }, [
         h('strong', { text: titleOf(w) }),
@@ -351,7 +360,7 @@
     var thumbs = h('div', { class: 'thumbs' });
     function drawPhotos() {
       big.textContent = '';
-      big.appendChild(photos.length ? h('img', { src: photos[idx], alt: '' }) : h('span', { class: 'noph', text: '\u231A' }));
+      big.appendChild(photos.length ? h('img', { src: photos[idx], alt: '' }) : ico('own', 'noph'));
       thumbs.textContent = '';
       if (photos.length > 1) {
         photos.forEach(function (src, i) {
@@ -368,7 +377,7 @@
     var acts = h('div', { class: 'acts' }, [
       h('button', { type: 'button', class: 'btn', onclick: function () { openForm(w, false); }, text: t('edit') })
     ]);
-    if (w.list === 'wish') acts.appendChild(h('button', { type: 'button', class: 'btn pri', onclick: function () { gotIt(w); }, text: '\u2714 ' + t('got_it') }));
+    if (w.list === 'wish') acts.appendChild(h('button', { type: 'button', class: 'btn pri', onclick: function () { gotIt(w); }, text: t('got_it') }));
     acts.appendChild(h('button', {
       type: 'button', class: 'btn danger', text: t('delete'),
       onclick: function () {
@@ -588,7 +597,7 @@
     var tbl = h('table', { class: 'cmp' });
     tbl.appendChild(h('tr', {}, [h('th')].concat(ws.map(function (w) {
       var p = mainPhoto(w);
-      return h('th', {}, [p ? h('img', { src: p, alt: '' }) : h('span', { class: 'noph', text: '\u231A' }), h('div', { text: titleOf(w) })]);
+      return h('th', {}, [p ? h('img', { src: p, alt: '' }) : ico('own', 'noph'), h('div', { text: titleOf(w) })]);
     }))));
     FIELDS.forEach(function (f) {
       var vals = ws.map(function (w) { var v = w[f.k]; return v === null || v === undefined || v === '' ? '-' : showVal(f, v); });
@@ -789,7 +798,7 @@
       nav.appendChild(h('button', {
         type: 'button', 'data-tab': x[0],
         onclick: function () { state.tab = x[0]; state.sel = []; render(); window.scrollTo(0, 0); }
-      }, [h('span', { class: 'ic', text: x[1] }), h('span', { text: t(x[2]) })]));
+      }, [ico(x[1], 'ic'), h('span', { text: t(x[2]) })]));
     });
   }
 
