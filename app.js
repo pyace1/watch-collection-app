@@ -124,6 +124,13 @@
   function defaultQuery(w) { return ((w.brand || '') + ' ' + (w.ref || w.model || '')).trim(); }
   function buildUrl(site, q) { return site.u.replace('{q}', encodeURIComponent(q)); }
   function enabledSites() { return SITES.filter(function (s) { return !S.off[s.id]; }); }
+  function thumbOf(w) {
+    var ph = w.photos || [];
+    if (!ph.length) return null;
+    var i = Math.min(w.main || 0, ph.length - 1);
+    return (w.thumbs && w.thumbs[i]) || ph[i];
+  }
+
   function byId(id) { for (var i = 0; i < watches.length; i++) if (watches[i].id === id) return watches[i]; return null; }
 
   var toastTimer;
@@ -272,21 +279,138 @@
 
   function newWatch(list) { return { id: uid(), list: list, created: Date.now(), photos: [], main: 0, prices: [] }; }
 
-  function resizeImage(file, max) {
+  // ---------- photo pipeline ----------
+  // Any size in, small JPEGs out: a viewing copy (long edge PHOTO_MAX) and a small icon (long edge THUMB_MAX).
+  // Huge JPEG/PNG files are shrunk while they are decoded, so even gigantic pictures do not exhaust memory.
+  var PHOTO_MAX = 1600, THUMB_MAX = 480;
+  var HUGE_PX = 24e6;          // above this the picture is shrunk during decoding
+  var DECODE_MAX_PX = 100e6;   // above this a plain decode is never attempted
+  var UNKNOWN_MAX_BYTES = 200e6; // unknown format: refuse files bigger than this
+
+  function canvasOf(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+  function fit(w, h, max) {
+    var s = Math.min(1, max / Math.max(w, h));
+    return [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))];
+  }
+
+  // Shrinks src (sw x sh) to tw x th and applies the EXIF orientation o (1-8). Halves first so big reductions stay sharp.
+  function shrink(src, sw, sh, tw, th, o) {
+    if (!sw || !sh) throw new Error('empty');
+    var rw = o >= 5 ? th : tw, rh = o >= 5 ? tw : th; // target size in the source's own orientation
+    var cur = src, cw = sw, ch = sh;
+    while (cw / 2 >= rw && ch / 2 >= rh) {
+      var nw = Math.floor(cw / 2), nh = Math.floor(ch / 2);
+      var step = canvasOf(nw, nh);
+      var sx = step.getContext('2d');
+      sx.imageSmoothingQuality = 'high';
+      sx.drawImage(cur, 0, 0, nw, nh);
+      cur = step; cw = nw; ch = nh;
+    }
+    var out = canvasOf(tw, th);
+    var x = out.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, tw, th);
+    x.imageSmoothingQuality = 'high';
+    var M = [null, [1, 0, 0, 1, 0, 0], [-1, 0, 0, 1, tw, 0], [-1, 0, 0, -1, tw, th], [1, 0, 0, -1, 0, th],
+      [0, 1, 1, 0, 0, 0], [0, 1, -1, 0, tw, 0], [0, -1, -1, 0, tw, th], [0, -1, 1, 0, 0, th]][o] || [1, 0, 0, 1, 0, 0];
+    x.setTransform(M[0], M[1], M[2], M[3], M[4], M[5]);
+    x.drawImage(cur, 0, 0, rw, rh);
+    return out;
+  }
+
+  function encodePhoto(src, sw, sh, o) {
+    var dw = o >= 5 ? sh : sw, dh = o >= 5 ? sw : sh;
+    var f = fit(dw, dh, PHOTO_MAX);
+    var full = shrink(src, sw, sh, f[0], f[1], o);
+    var t = fit(f[0], f[1], THUMB_MAX);
+    var thumb = t[0] === f[0] && t[1] === f[1] ? full : shrink(full, f[0], f[1], t[0], t[1], 1);
+    return { full: full.toDataURL('image/jpeg', 0.82), thumb: thumb.toDataURL('image/jpeg', 0.74) };
+  }
+
+  function exifOrientation(v, t, end) {
+    var le = v.getUint16(t) === 0x4949;
+    var g16 = function (p) { return v.getUint16(p, le); };
+    if (g16(t + 2) !== 42) return 1;
+    var p = t + v.getUint32(t + 4, le);
+    var lim = Math.min(end, v.byteLength);
+    if (p + 2 > lim) return 1;
+    var n = g16(p);
+    p += 2;
+    for (var k = 0; k < n && p + 12 <= lim; k++, p += 12) if (g16(p) === 0x0112) return g16(p + 8) || 1;
+    return 1;
+  }
+
+  // Reads size and EXIF orientation from the first bytes of a JPEG; null if this is not a JPEG.
+  function jpegInfo(v) {
+    var n = v.byteLength, i = 2, o = 1;
+    if (n < 4 || v.getUint16(0) !== 0xFFD8) return null;
+    while (i + 4 <= n) {
+      if (v.getUint8(i) !== 0xFF) { i++; continue; }
+      var m = v.getUint8(i + 1);
+      if (m === 0xFF) { i++; continue; }
+      if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+      var len = v.getUint16(i + 2);
+      if (m === 0xE1 && i + 10 <= n && v.getUint32(i + 4) === 0x45786966) o = exifOrientation(v, i + 10, i + 2 + len);
+      if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) {
+        return i + 9 <= n ? { w: v.getUint16(i + 7), h: v.getUint16(i + 5), o: o } : null;
+      }
+      i += 2 + len;
+    }
+    return null;
+  }
+
+  function probe(blob) {
+    return blob.slice(0, 1048576).arrayBuffer().then(function (buf) {
+      var v = new DataView(buf);
+      if (v.byteLength > 24 && v.getUint32(0) === 0x89504E47) return { w: v.getUint32(16), h: v.getUint32(20), o: 1 };
+      return jpegInfo(v);
+    }).catch(function () { return null; });
+  }
+
+  function plainDecode(blob) {
     return new Promise(function (res, rej) {
       var img = new Image();
-      var url = URL.createObjectURL(file);
+      var url = URL.createObjectURL(blob);
       img.onload = function () {
-        var s = Math.min(1, max / Math.max(img.width, img.height));
-        var c = document.createElement('canvas');
-        c.width = Math.round(img.width * s);
-        c.height = Math.round(img.height * s);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url);
-        res(c.toDataURL('image/jpeg', 0.82));
+        try { res(encodePhoto(img, img.naturalWidth, img.naturalHeight, 1)); } catch (e) { rej(e); } finally { URL.revokeObjectURL(url); }
       };
-      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('image')); };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('decode')); };
       img.src = url;
+    });
+  }
+
+  // blob (File or Blob, any size) -> { full, thumb } as small JPEG data URLs.
+  function processImage(blob) {
+    return probe(blob).then(function (info) {
+      var px = info ? info.w * info.h : 0;
+      if (info && px > HUGE_PX && window.createImageBitmap) {
+        // the browser applies the EXIF rotation itself, so the target size is that of the rotated picture
+        var f = info.o >= 5 ? fit(info.h, info.w, PHOTO_MAX) : fit(info.w, info.h, PHOTO_MAX);
+        return createImageBitmap(blob, { imageOrientation: 'from-image', resizeWidth: f[0], resizeHeight: f[1], resizeQuality: 'high' }).then(function (bmp) {
+          try { return encodePhoto(bmp, bmp.width, bmp.height, 1); } finally { if (bmp.close) bmp.close(); }
+        }).catch(function () {
+          if (px > DECODE_MAX_PX) throw new Error('too big');
+          return plainDecode(blob);
+        });
+      }
+      if (px > DECODE_MAX_PX || (!info && blob.size > UNKNOWN_MAX_BYTES)) throw new Error('too big');
+      return plainDecode(blob);
+    });
+  }
+
+  // Small icon from an already stored picture (used to rebuild icons after a restore).
+  function thumbOnly(dataUrl) {
+    return new Promise(function (res, rej) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var t = fit(img.naturalWidth, img.naturalHeight, THUMB_MAX);
+          res(shrink(img, img.naturalWidth, img.naturalHeight, t[0], t[1], 1).toDataURL('image/jpeg', 0.74));
+        } catch (e) { rej(e); }
+      };
+      img.onerror = function () { rej(new Error('img')); };
+      img.src = dataUrl;
     });
   }
 
@@ -307,13 +431,13 @@
       .then(function (r) { if (!r.ok) throw new Error('http'); return r.blob(); })
       .then(function (b) {
         if (b.type && b.type.indexOf('image/') !== 0) throw new Error('type');
-        return resizeImage(b, 1100).then(function (d) { if (d.indexOf('data:image/') !== 0) throw new Error('empty'); return d; });
+        return processImage(b);
       })
       .catch(function () {
         return new Promise(function (res, rej) {
           var im = new Image();
           im.referrerPolicy = 'no-referrer';
-          im.onload = function () { res(url); };
+          im.onload = function () { res({ full: url, thumb: '' }); };
           im.onerror = function () { rej(new Error('img')); };
           im.src = url;
         });
@@ -399,7 +523,7 @@
     var lab = h('label', { class: 'sel' }, sel);
     lab.addEventListener('click', function (e) { e.stopPropagation(); });
     return h('article', { class: 'card', onclick: function () { openDetail(w.id); } }, [
-      h('div', { class: 'ph', onclick: function (e) { if (S.view === 'list' && p) { e.stopPropagation(); openLightbox(p); } } }, p ? h('img', { src: p, alt: '', loading: 'lazy' }) : ico('own', 'ph-ic')),
+      h('div', { class: 'ph', onclick: function (e) { if (S.view === 'list' && p) { e.stopPropagation(); openLightbox(p); } } }, p ? h('img', { src: thumbOf(w) || p, alt: '', loading: 'lazy' }) : ico('own', 'ph-ic')),
       lab,
       h('div', { class: 'ct' }, [
         h('strong', { text: titleOf(w) }),
@@ -423,7 +547,7 @@
       thumbs.textContent = '';
       if (photos.length > 1) {
         photos.forEach(function (src, i) {
-          thumbs.appendChild(h('img', { src: src, alt: '', class: i === idx ? 'on' : '', onclick: function () { idx = i; drawPhotos(); } }));
+          thumbs.appendChild(h('img', { src: (w.thumbs && w.thumbs[i]) || src, alt: '', class: i === idx ? 'on' : '', onclick: function () { idx = i; drawPhotos(); } }));
         });
       }
     }
@@ -571,6 +695,8 @@
   function openForm(w0, isNew) {
     var w = JSON.parse(JSON.stringify(w0));
     var photos = w.photos || [];
+    var thumbs = (w.thumbs || []).slice();
+    while (thumbs.length < photos.length) thumbs.push('');
     var main = w.main || 0;
     var inputs = {};
     var form = h('form', { class: 'form' });
@@ -605,10 +731,11 @@
       if (!u) { toast(t('link_bad')); return; }
       go.disabled = true;
       loadRemote(u).then(function (d) {
-        photos.push(d);
+        photos.push(d.full);
+        thumbs.push(d.thumb);
         urlIn.value = '';
         showLink = false;
-        toast(d.indexOf('data:') === 0 ? t('link_saved') : t('link_kept'));
+        toast(d.full.indexOf('data:') === 0 ? t('link_saved') : t('link_kept'));
       }).catch(function () { toast(t('link_fail')); }).then(function () { go.disabled = false; drawP(); });
     }
     go.addEventListener('click', addLink);
@@ -617,11 +744,11 @@
       pbox.textContent = '';
       photos.forEach(function (src, i) {
         pbox.appendChild(h('div', { class: 'pe' + (i === main ? ' main' : '') }, [
-          h('img', { src: src, alt: '' }),
+          h('img', { src: thumbs[i] || src, alt: '' }),
           h('button', { type: 'button', class: 'mini', title: t('main_photo'), text: '\u2605', onclick: function () { main = i; drawP(); } }),
           h('button', {
             type: 'button', class: 'mini del', title: t('remove'), text: '\u2715',
-            onclick: function () { photos.splice(i, 1); if (main >= photos.length) main = 0; else if (i < main) main--; drawP(); }
+            onclick: function () { photos.splice(i, 1); thumbs.splice(i, 1); if (main >= photos.length) main = 0; else if (i < main) main--; drawP(); }
           })
         ]));
       });
@@ -633,11 +760,13 @@
     }
     file.addEventListener('change', function () {
       var fs = Array.prototype.slice.call(file.files).slice(0, MAX_PHOTOS - photos.length);
+      var bad = 0;
       var p = Promise.resolve();
+      if (fs.length) toast(t('photo_busy'));
       fs.forEach(function (f) {
-        p = p.then(function () { return resizeImage(f, 1100).then(function (d) { photos.push(d); }); }).catch(function () { /* skip bad image */ });
+        p = p.then(function () { return processImage(f).then(function (d) { photos.push(d.full); thumbs.push(d.thumb); }); }).catch(function () { bad++; });
       });
-      p.then(function () { file.value = ''; drawP(); });
+      p.then(function () { file.value = ''; drawP(); if (bad) toast(t('photo_fail')); });
     });
     drawP();
 
@@ -651,6 +780,7 @@
       if (!w.brand && !w.model && !w.ref) { toast(t('need_name')); return; }
       w.notes = notes.value.trim();
       w.photos = photos;
+      w.thumbs = thumbs;
       w.main = main;
       put(w).then(loadAll).then(function () { toast(t('saved')); render(); openDetail(w.id); });
     });
@@ -673,7 +803,7 @@
     var ws = state.sel.map(byId).filter(Boolean);
     var tbl = h('table', { class: 'cmp' });
     tbl.appendChild(h('tr', {}, [h('th')].concat(ws.map(function (w) {
-      var p = mainPhoto(w);
+      var p = thumbOf(w);
       return h('th', {}, [p ? h('img', { src: p, alt: '' }) : ico('own', 'noph'), h('div', { text: titleOf(w) })]);
     }))));
     FIELDS.forEach(function (f) {
@@ -720,8 +850,29 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
+  // Icons are not stored in backups: rebuild any that are missing (older photos, restored backups).
+  function ensureThumbs() {
+    var todo = watches.filter(function (w) {
+      return (w.photos || []).some(function (src, i) { return src.indexOf('data:') === 0 && !(w.thumbs && w.thumbs[i]); });
+    });
+    if (!todo.length) return Promise.resolve();
+    var p = Promise.resolve();
+    todo.forEach(function (w) {
+      p = p.then(function () {
+        var th = (w.thumbs || []).slice();
+        var q = Promise.resolve();
+        w.photos.forEach(function (src, i) {
+          if (th[i] || src.indexOf('data:') !== 0) { th[i] = th[i] || ''; return; }
+          q = q.then(function () { return thumbOnly(src); }).then(function (x) { th[i] = x; }).catch(function () { th[i] = ''; });
+        });
+        return q.then(function () { w.thumbs = th; return put(w); });
+      });
+    });
+    return p.then(loadAll).then(render);
+  }
+
   function exportJson() {
-    var data = { app: 'watch-collection', version: 1, exported: new Date().toISOString(), watches: watches };
+    var data = { app: 'watch-collection', version: 1, exported: new Date().toISOString(), watches: watches.map(function (w) { var c = {}; Object.keys(w).forEach(function (k) { if (k !== 'thumbs') c[k] = w[k]; }); return c; }) };
     download('watch-collection-' + today() + '.json', JSON.stringify(data), 'application/json');
   }
 
@@ -762,7 +913,7 @@
         w.prices = Array.isArray(w.prices) ? w.prices : [];
         p = p.then(function () { return put(w); });
       });
-      p.then(loadAll).then(function () { render(); toast(t('imported')); });
+      p.then(loadAll).then(function () { render(); toast(t('imported')); return ensureThumbs(); });
     };
     r.readAsText(file);
   }
@@ -911,7 +1062,7 @@
     $('#dlg').addEventListener('click', function (e) { if (e.target === $('#dlg')) closeDlg(); });
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; if (state.tab === 'settings') render(); });
     render();
-    openDB().then(loadAll).then(render).catch(function (e) {
+    openDB().then(loadAll).then(render).then(ensureThumbs).catch(function (e) {
       $('#main').textContent = 'Storage error: ' + (e && e.message ? e.message : e);
     });
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
