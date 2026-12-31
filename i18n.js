@@ -103,6 +103,58 @@ var I18N = {
     s_install: 'Instaliraj aplikaciju',
     s_install_ios: 'Na iPhone-u: dodirni Share, pa "Add to Home Screen". Na računaru (Chrome ili Edge): ikonica za instalaciju u traci sa adresom.',
     s_privacy: 'Privatno po dizajnu: sve se čuva samo na ovom uređaju, u pregledaču. Bez naloga, bez servera, bez reklama. Redovno pravi rezervnu kopiju, jer brisanje podataka pregledača briše i zbirku.'
+  },
+  'sr-Cyrl': {
+    app_title: 'Збирка сатова',
+    tab_own: 'Збирка', tab_wish: 'Листа жеља', tab_stats: 'Статистика', tab_settings: 'Подешавања',
+    untitled: 'Сат без назива',
+    search_ph: 'Претрага по свим пољима...',
+    sort_new: 'Најновији', sort_brand: 'Назив А-Ш', sort_year: 'Година', sort_price_desc: 'Цена: од највише', sort_price_asc: 'Цена: од најниже', sort_size: 'Величина',
+    add: 'Додај сат', compare: 'Упореди', max_compare: 'Можеш да упоредиш највише 4 сата',
+    empty_own: 'Збирка је празна. Додирни "Додај сат" да додаш први.',
+    empty_wish: 'Листа жеља је празна. Додај сатове које тражиш.',
+    nothing_found: 'Ништа није пронађено.',
+    close: 'Затвори', edit: 'Измени', delete: 'Обриши', deleted: 'Обрисано',
+    confirm_delete: 'Обрисати овај сат? Ово се не може поништити.',
+    got_it: 'Купио сам га', paid_prompt: 'Плаћена цена (остави празно ако не знаш):',
+    photos: 'Слике', add_photos: 'Додај слике', main_photo: 'Главна слика', remove: 'Уклони',
+    save: 'Сачувај', saved: 'Сачувано', need_name: 'Унеси бар марку, модел или референцу.',
+    notes: 'Белешке', best: 'Најбоља',
+    f_brand: 'Марка', f_model: 'Модел', f_ref: 'Референца', f_caliber: 'Калибер',
+    f_movement: 'Механизам', f_year: 'Година', f_diameter: 'Пречник кућишта', f_thickness: 'Дебљина',
+    f_lug: 'Ширина ушица', f_wr: 'Водоотпорност', f_material: 'Материјал кућишта', f_condition: 'Стање',
+    f_service: 'Историја сервиса', f_bought: 'Датум куповине', f_paid: 'Плаћена цена',
+    f_value: 'Процењена вредност', f_target: 'Циљна цена',
+    o_quartz: 'Кварц', o_automatic: 'Аутоматик', o_manual: 'Ручно навијање', o_other: 'Друго',
+    o_new: 'Нов', o_mint: 'Као нов', o_good: 'Добро', o_fair: 'Задовољавајуће', o_project: 'Пројекат / за делове',
+    prices: 'Виђене цене',
+    no_prices: 'Још нема уписаних цена. Погледај сајтове испод и упиши шта нађеш.',
+    p_low: 'Најнижа', p_avg: 'Просек', p_high: 'Највиша',
+    under_target: 'Постоји цена на или испод твоје циљне!',
+    over_target: 'Најнижа цена је изнад циљне за',
+    add_price: 'Упиши цену', price_amount: 'Цена', price_url: 'Линк (није обавезан)',
+    need_amount: 'Унеси цену.', other: 'Друго', link: 'линк',
+    search_title: 'Претрага тржишта',
+    search_hint: 'Један додир отвара претрагу на сваком сајту. "Продато" показује за колико су сатови стварно продати. Најбоље цене упиши горе да их пореди и прати.',
+    open_all: 'Отвори све претраге',
+    popup_hint: 'Прегледач је блокирао неке картице. Дозволи искачуће прозоре за овај сајт или отварај линкове један по један.',
+    g_sold: 'Продате цене (права тржишна вредност)', g_used: 'Половно и аукције', g_new: 'Ново / продавнице',
+    st_count: 'Сатова у збирци', st_wish: 'На листи жеља', st_paid: 'Укупно плаћено', st_value: 'Процењена вредност',
+    st_gain: 'Разлика', st_avg_d: 'Просечна величина', st_targets: 'Циљне цене са листе жеља',
+    st_brands: 'По марки', st_movements: 'По механизму',
+    s_general: 'Опште', s_language: 'Језик', lang_auto: 'Аутоматски',
+    s_theme: 'Тема', theme_auto: 'Аутоматски', theme_dark: 'Тамна', theme_light: 'Светла',
+    s_currency: 'Главна валута', s_rates: 'Курсеви',
+    s_rates_hint: 'Користе се за поређење цена у различитим валутама. Оквирни су: мењај их по потреби.',
+    s_sites: 'Сајтови за претрагу', s_data: 'Твоји подаци',
+    export_json: 'Резервна копија (JSON, са сликама)', export_csv: 'Извези CSV (табела)',
+    import_json: 'Врати из резервне копије', imported: 'Увезено', import_bad: 'Тај фајл не може да се прочита.',
+    import_confirm: 'Увести {n} сатова? Сатови са истим ID-јем се преписују.',
+    s_delete_all: 'Обриши све',
+    delete_all_confirm: 'Обрисати СВЕ сатове и слике на овом уређају? Ово се не може поништити.',
+    s_install: 'Инсталирај апликацију',
+    s_install_ios: 'На iPhone-у: додирни Share, па "Add to Home Screen". На рачунару (Chrome или Edge): иконица за инсталацију у траци са адресом.',
+    s_privacy: 'Приватно по дизајну: све се чува само на овом уређају, у прегледачу. Без налога, без сервера, без реклама. Редовно прави резервну копију, јер брисање података прегледача брише и збирку.'
   }
 };
 
@@ -110,6 +162,7 @@ var CUR_LANG = 'en';
 
 function pickLang(pref) {
   if (pref && pref !== 'auto' && I18N[pref]) return pref;
+  if (/^sr-cyrl/i.test(navigator.language || '') && I18N['sr-Cyrl']) return 'sr-Cyrl';
   var n = (navigator.language || 'en').slice(0, 2).toLowerCase();
   if (n === 'sr' || n === 'hr' || n === 'bs') return 'sr';
   return 'en';
