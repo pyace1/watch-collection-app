@@ -766,20 +766,29 @@
     var c = document.createElement('canvas');
     c.width = c.height = s;
     var x = c.getContext('2d');
-    x.fillStyle = '#14171c';
+    x.fillStyle = '#0b0c0e';
     x.fillRect(0, 0, s, s);
-    x.fillStyle = '#c8a24a';
-    x.fillRect(s * 0.38, s * 0.14, s * 0.24, s * 0.72);
-    x.beginPath(); x.arc(s / 2, s / 2, s * 0.3, 0, 7); x.fill();
-    x.fillStyle = '#14171c';
-    x.beginPath(); x.arc(s / 2, s / 2, s * 0.24, 0, 7); x.fill();
-    x.strokeStyle = '#c8a24a';
-    x.lineWidth = s * 0.035;
+    var g = x.createLinearGradient(0, 0, s, s);
+    g.addColorStop(0, '#e8d3a0');
+    g.addColorStop(1, '#b8924a');
+    x.strokeStyle = g;
+    x.fillStyle = g;
     x.lineCap = 'round';
-    x.beginPath();
-    x.moveTo(s / 2, s / 2); x.lineTo(s / 2, s * 0.35);
-    x.moveTo(s / 2, s / 2); x.lineTo(s * 0.61, s * 0.55);
-    x.stroke();
+    x.lineWidth = s * 0.022;
+    x.beginPath(); x.arc(s / 2, s / 2, s * 0.40, 0, 7); x.stroke();
+    x.lineWidth = s * 0.011;
+    x.beginPath(); x.arc(s / 2, s / 2, s * 0.355, 0, 7); x.stroke();
+    x.lineWidth = s * 0.02;
+    [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(function (d) {
+      x.beginPath();
+      x.moveTo(s / 2 + d[0] * s * 0.355, s / 2 + d[1] * s * 0.355);
+      x.lineTo(s / 2 + d[0] * s * 0.30, s / 2 + d[1] * s * 0.30);
+      x.stroke();
+    });
+    x.textAlign = 'center';
+    x.textBaseline = 'alphabetic';
+    x.font = '600 ' + Math.round(s * 0.46) + 'px "Cormorant Garamond", Georgia, serif';
+    x.fillText('W', s / 2, s * 0.645);
     return c;
   }
   function setIcons() {
@@ -820,6 +829,7 @@
     setLang(S.lang);
     buildShell();
     setIcons();
+    if (document.fonts && document.fonts.load) document.fonts.load('600 64px "Cormorant Garamond"', 'W').then(setIcons).catch(function () { /* ignore */ });
     $('#dlg').addEventListener('close', function () { render(); });
     $('#dlg').addEventListener('click', function (e) { if (e.target === $('#dlg')) closeDlg(); });
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; if (state.tab === 'settings') render(); });
